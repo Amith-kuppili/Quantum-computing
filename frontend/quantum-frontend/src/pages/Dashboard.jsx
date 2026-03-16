@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../api';
 import { getToken } from '../auth';
@@ -11,7 +11,7 @@ export default function Dashboard() {
 
   const token = getToken();
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setError('');
     try {
       const res = await apiRequest('/projects/list', { token });
@@ -19,9 +19,9 @@ export default function Dashboard() {
     } catch (err) {
       setError(err.message);
     }
-  };
+  }, [token]);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
   const create = async (e) => {
     e.preventDefault();

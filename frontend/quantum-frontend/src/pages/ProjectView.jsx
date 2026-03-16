@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { apiRequest } from '../api';
 import { getToken } from '../auth';
@@ -15,7 +15,7 @@ export default function ProjectView() {
   const runSim = async () => {
     setError('');
     try {
-      const res = await apiRequest('/simulate/run', { method: 'POST', token, body: { project_id: id, num_qubits: 1, gates, shots: 1024, save_result: true } });
+      await apiRequest('/simulate/run', { method: 'POST', token, body: { project_id: id, num_qubits: 1, gates, shots: 1024, save_result: true } });
       await fetchResults();
       alert('Simulation run complete');
     } catch (err) {
@@ -23,16 +23,16 @@ export default function ProjectView() {
     }
   };
 
-  const fetchResults = async () => {
+  const fetchResults = useCallback(async () => {
     try {
       const r = await apiRequest(`/results/by_project/${id}`, { token });
       setResults(r.results || []);
     } catch (err) {
       setError(err.message);
     }
-  };
+  }, [id, token]);
 
-  useEffect(() => { fetchResults(); }, [id]);
+  useEffect(() => { fetchResults(); }, [fetchResults]);
 
   return (
     <div style={{ maxWidth: 800, margin: '40px auto' }}>

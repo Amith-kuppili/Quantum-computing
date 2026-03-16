@@ -68,7 +68,7 @@ def simulate_circuit(gates, num_qubits=1, shots=1024, measure=True):
     step_entry = {
         "step": 0,
         "gate": None,
-        "statevector": [complex(a).real + complex(a).imag*1j for a in sv.data.tolist()],  # keep as complex numbers
+        "statevector": [{"re": float(complex(a).real), "im": float(complex(a).imag)} for a in sv.data.tolist()],  # JSON friendly
         "bloch": None
     }
     if num_qubits == 1:
@@ -82,7 +82,7 @@ def simulate_circuit(gates, num_qubits=1, shots=1024, measure=True):
         entry = {
             "step": i,
             "gate": gate,
-            "statevector": [complex(a).real + complex(a).imag*1j for a in sv.data.tolist()],
+            "statevector": [{"re": float(complex(a).real), "im": float(complex(a).imag)} for a in sv.data.tolist()],
             "bloch": None
         }
         if num_qubits == 1:

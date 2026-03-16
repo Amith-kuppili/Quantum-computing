@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException,Depends
 from pydantic import BaseModel
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Statevector
@@ -8,6 +8,7 @@ from routes.auth import router as auth_router
 from middleware.auth_middleware import verify_token
 from routes.projects import router as projects_router
 from routes.results import router as results_router
+from routes.simulate import router as simulate_router
 
 import numpy as np
 import os
@@ -18,20 +19,16 @@ load_dotenv()
 
 app = FastAPI()
 
-# Routers
 app.include_router(auth_router)
+
 app.include_router(projects_router)
 app.include_router(results_router)
 
+app.include_router(simulate_router)
+
 @app.get('/private')
 async def private_endpoint(user=Depends(verify_token)):
-    # user may be an object from supabase client; normalize to dict when possible
-    email = None
-    try:
-        email = getattr(getattr(user, 'user', None), 'email', None) or user.get('email')
-    except Exception:
-        pass
-    return {"message": f"Hello, {email or 'user'}! This is a private endpoint and you are Authenticated!."}
+    return {"message": f"Hello, {user['email']}! This is a private endpoint and you are Authenticated! ."}
 
 app.add_middleware(
     CORSMiddleware,
@@ -85,3 +82,41 @@ async def compute_state(req: CircuitRequest):
         return {'statevector': amplitudes, 'bloch': {'x': float(x), 'y': float(y), 'z': float(z)}}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# Supabase save/load endpoints for saved states
+import httpx
+SUPABASE_URL = os.getenv('SUPABASE_URL')
+SUPABASE_ANON_KEY = os.getenv('SUPABASE_KEY')
+
+headers = {
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': f'Bearer {SUPABASE_ANON_KEY}',
+    'Content-Type': 'application/json'
+}
+
+@app.post('/api/save_state')
+async def save_state(payload: dict):
+    """Save a Bloch state to Supabase"""
+    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
+        raise HTTPException(status_code=500, detail='Supabase env not configured')
+    table = 'saved_states'
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.post(f"{SUPABASE_URL}/rest/v1/{table}", headers=headers, json=payload)
+        if r.status_code in (200, 201):
+            return {'status': 'saved', 'data': r.json()}
+        else:
+            raise HTTPException(status_code=500, detail=r.text)
+
+@app.get('/api/load_states')
+async def load_states():
+    """Load all saved states from Supabase"""
+    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
+        raise HTTPException(status_code=500, detail='Supabase env not configured')
+    table = 'saved_states'
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.get(f"{SUPABASE_URL}/rest/v1/{table}?select=*&order=created_at.desc", headers=headers)
+        if r.status_code == 200:
+            return r.json()
+        else:
+            raise HTTPException(status_code=500, detail=r.text)
